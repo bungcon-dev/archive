@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {locales,messages,translate,translateMessage,detectLocale} from '../src/i18n/core.js';
+import {serverMessageKeys} from '../src/i18n/server-messages.js';
+const source=readFileSync(new URL('../public/locale-init.js',import.meta.url),'utf8');
+function boot(saved=null,languages=['ja-JP'],blocked=false){
+ const listeners={},writes=[],root={dataset:{}},navigator={languages,language:languages[0]};
+ const window={addEventListener:(k,f)=>listeners[k]=f,dispatchEvent:e=>listeners[e.type]?.(e)};
+ const localStorage={getItem:()=>{if(blocked)throw Error('blocked');return saved},setItem:(k,v)=>{if(blocked)throw Error('blocked');writes.push([k,v])}};
+ vm.runInNewContext(source,{window,navigator,document:{documentElement:root},localStorage,Event:class{constructor(type){this.type=type}}});
+ return {window,root,writes,navigator,storage:(value,key='record-archive-locale')=>listeners.storage({key,newValue:value}),languageChange:()=>listeners.languagechange()};
+}
+test('first visit resolves browser languages and applies html lang before React',()=>{for(const [languages,locale] of [[['ja-JP'],'ja'],[['ko-KR'],'ko'],[['en-GB'],'en'],[['fr-FR','ja'],'ja'],[['fr'],'en']])assert.equal(boot(null,languages).root.lang,locale)});
+test('saved preference wins and never changes record data',()=>{const b=boot('ko',['ja']);assert.equal(b.root.lang,'ko');assert.equal(b.root.dataset.locale,'ko');assert.deepEqual(b.writes,[])});
+test('explicit language choices persist and unsupported choices are ignored',()=>{const b=boot();b.window.archiveLocale.setLocale('en');assert.equal(b.root.lang,'en');assert.deepEqual(b.writes,[['record-archive-locale','en']]);b.window.archiveLocale.setLocale('zh');assert.equal(b.root.lang,'en')});
+test('invalid saved language falls back to browser preference',()=>assert.equal(boot('junk',['ko-KR']).root.lang,'ko'));
+test('blocked storage does not prevent selecting a language in memory',()=>{const b=boot(null,['ja'],true);b.window.archiveLocale.setLocale('ko');assert.equal(b.root.lang,'ko')});
+test('locale synchronizes across tabs without reacting to unrelated storage',()=>{const b=boot('en');b.storage('ko');assert.equal(b.root.lang,'ko');b.storage('ja','record-archive-theme');assert.equal(b.root.lang,'ko');b.storage(null);assert.equal(b.root.lang,'ja')});
+test('clearing storage resets locale to the browser preference',()=>{const b=boot('ko',['en']);b.storage(null,null);assert.equal(b.root.lang,'en')});
+test('browser language changes only affect automatic first-visit selection',()=>{const b=boot(null,['ja']);b.navigator.languages=['en-US'];b.languageChange();assert.equal(b.root.lang,'en');b.window.archiveLocale.setLocale('ko');b.navigator.languages=['ja'];b.languageChange();assert.equal(b.root.lang,'ko')});
+test('all three catalogs contain identical nonempty translation keys',()=>{const keys=Object.keys(messages.en).sort();assert.ok(keys.length>100);for(const locale of locales){assert.deepEqual(Object.keys(messages[locale]).sort(),keys);for(const key of keys)assert.ok(typeof messages[locale][key]==='string'&&messages[locale][key].trim(),locale+':'+key)}});
+test('all translated interpolation placeholders match English',()=>{const tokens=text=>[...text.matchAll(/\{(\w+)\}/g)].map(x=>x[1]).sort();for(const key of Object.keys(messages.en))for(const locale of locales)assert.deepEqual(tokens(messages[locale][key]),tokens(messages.en[key]),locale+':'+key)});
+test('interpolation preserves original album titles instead of translating metadata',()=>{for(const locale of locales){const text=translate(locale,'vinyl.sleeveAria',{title:'Kind of Blue / 김광석 / 東京',action:'TEST'});assert.ok(text.includes('Kind of Blue / 김광석 / 東京'));assert.ok(text.includes('TEST'))}});
+test('stored message descriptors and error objects translate at display time',()=>{const value={key:'vinyl.action.eject'};assert.equal(translateMessage('en',value),'Take out LP');assert.equal(translateMessage('ja',value),'LPを取り出す');assert.equal(translateMessage('ko',new Error('Record not found')),'음반을 찾을 수 없습니다.');assert.equal(translateMessage('en',['',value]),'Take out LP')});
+test('unknown raw messages remain intact; supported server messages are mapped',()=>{assert.equal(translateMessage('ja','custom server message'),'custom server message');for(const [raw,key] of Object.entries(serverMessageKeys))for(const locale of locales)assert.equal(translateMessage(locale,raw),messages[locale][key])});
+test('locale resolution handles region codes and unsupported preferences',()=>{assert.equal(detectLocale(['JA_jp']),'ja');assert.equal(detectLocale(['fr','ko-KR']),'ko');assert.equal(detectLocale([]),'en')});
+test('every literal translation key used in components exists',()=>{for(const file of ['main.jsx','vinyl/AlbumSleeve.jsx','vinyl/VinylScene.jsx','vinyl/VinylDisc.jsx']){const code=readFileSync(new URL('../src/'+file,import.meta.url),'utf8');for(const match of code.matchAll(/\bt\(['"]([^'"]+)['"]/g))assert.ok(messages.en[match[1]],file+':'+match[1]);}});
+test('both build paths load language bootstrap before the application',()=>{for(const f of ['index.html','scripts/build-portable.mjs']){const s=readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.ok(s.includes('/locale-init.js'));assert.ok(s.indexOf('/locale-init.js')<s.indexOf('<div id="root"'));}});

@@ -1,0 +1,64 @@
+/* Original CSS construction. No third-party textures, filters on artwork, or WebGL. */
+.vinyl-scene{--open:0;--motion-time:1050ms;--motion-curve:cubic-bezier(.22,.72,.18,1);--sleeve-paper:#d6d3c9;--sleeve-shadow:#302c2440;--vinyl-ink:#171815;--label-paper:#d9d6c3;--scene-muted:#777d70;margin:0;min-width:0;width:100%;align-self:center}
+.vinyl-scene[data-open="true"]{--open:1}
+.vinyl-stage{width:100%;aspect-ratio:1.55;position:relative;isolation:isolate}
+.vinyl-carriage{position:absolute;left:22%;top:50%;width:56%;aspect-ratio:1;transform:translate3d(calc(-34% * var(--open)),-50%,0);transition:transform var(--motion-time) var(--motion-curve);touch-action:pan-y}
+.vinyl-sleeve-pose{position:absolute;inset:0;z-index:3;perspective:1100px;pointer-events:none;transform:rotateZ(calc(-4deg * var(--open))) rotateY(calc(-8deg * var(--open)));transition:transform var(--motion-time) var(--motion-curve)}
+.vinyl-sleeve-tilt,.vinyl-disc-tilt{--tilt-x:0deg;--tilt-y:0deg;--light-x:50%;--light-y:50%;--glare:0;--shadow-x:0px;--shadow-y:0px;position:absolute;inset:0;transform:rotateX(var(--tilt-x)) rotateY(var(--tilt-y));transform-style:preserve-3d}
+.vinyl-sleeve-tilt{box-shadow:calc(5px + var(--shadow-x)) calc(13px + var(--shadow-y)) 25px -8px var(--sleeve-shadow),0 1px 2px #0002;background:var(--sleeve-paper)}
+.vinyl-sleeve-edge{position:absolute;inset:0;transform:translate3d(2px,1px,-2px);background:linear-gradient(90deg,#89867d,#d8d5cb 20%,#c1bdb2);border-radius:1px;box-shadow:1px 0 1px #0005}
+.vinyl-sleeve-front{position:absolute;inset:0;overflow:hidden;background:var(--sleeve-paper);isolation:isolate;border:1px solid #ffffff15}
+.vinyl-cover-image{width:100%;height:100%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.vinyl-sleeve-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,#0000 30%,#0003 100%);opacity:calc(var(--glare) * .38)}
+.vinyl-sleeve-glare{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at var(--light-x) var(--light-y),#ffffffad 0%,#ffffff45 19%,#ffffff05 56%,transparent 75%);mix-blend-mode:screen;opacity:calc(var(--glare) * .42)}
+.vinyl-sleeve-rim{position:absolute;inset:0;pointer-events:none;box-shadow:inset 1px 1px 0 #ffffff40,inset -1px -1px 0 #00000030;background:linear-gradient(90deg,#ffffff12,transparent 2.5%,transparent 97.5%,#00000018)}
+.vinyl-sleeve-mouth{position:absolute;right:-1px;top:1px;bottom:1px;width:2px;background:linear-gradient(90deg,#161713c9,#ddd9cdb3);transform:translateZ(1px);pointer-events:none}
+.vinyl-sleeve-hit{pointer-events:auto;position:absolute;inset:0;z-index:4;padding:0;background:transparent!important;border:0;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.vinyl-sleeve-hit:hover{opacity:1}
+.vinyl-sleeve-hit:focus-visible{outline:2px solid #7b8d60;outline-offset:11px}
+.vinyl-disc-travel{position:absolute;inset:2.5%;z-index:1;transform:translate3d(calc(75% * var(--open)),0,0);transition:transform var(--motion-time) var(--motion-curve);pointer-events:none}
+.vinyl-disc-perspective{position:absolute;inset:0;perspective:1100px;pointer-events:none}
+.vinyl-disc-shadow{position:absolute;inset:0;border-radius:50%;background:transparent;box-shadow:calc(4px + var(--shadow-x,0px)) calc(10px + var(--shadow-y,0px)) 20px -6px rgba(0,0,0,var(--vinyl-shadow-opacity,.30));pointer-events:none}
+.vinyl-disc-surface{position:absolute;inset:0;border-radius:50%;overflow:hidden;isolation:isolate;background:transparent;border:1px solid var(--vinyl-edge,rgba(14,14,13,.72));mask-image:radial-gradient(circle at 50% 50%,transparent 0 1.3%,#000 1.6%);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 0 1.3%,#000 1.6%)}
+.vinyl-disc-spin{position:absolute;inset:0;border-radius:50%;transform:rotateZ(calc(360deg * var(--open)));transition:transform var(--motion-time) var(--motion-curve);background:transparent}
+.vinyl-disc-grooves{position:absolute;inset:3%;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle at center,transparent 0 1.2px,rgba(255,255,255,var(--vinyl-groove-light,.07)) 1.6px,transparent 2px,rgba(0,0,0,var(--vinyl-groove-dark,.15)) 2.55px,transparent 3.5px);mask-image:radial-gradient(circle,transparent 0 33%,#000 36% 92%,transparent 96%);-webkit-mask-image:radial-gradient(circle,transparent 0 33%,#000 36% 92%,transparent 96%)}
+.vinyl-disc-label{position:absolute;inset:34%;border-radius:50%;background:var(--label-paper);color:#34372c;text-align:center;display:block;box-shadow:0 0 0 1px #0009,inset 0 0 0 3px #eeeadb77;overflow:hidden;padding:0;font-family:var(--mono);font-size:clamp(5px,.48vw,9px);line-height:1.2}
+.vinyl-disc-label strong{position:absolute;left:10%;right:10%;top:22%;max-height:22%;font-size:1em;line-height:1.15;font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.vinyl-label-edition{position:absolute;left:8%;right:8%;top:12%;font-size:.65em;letter-spacing:.04em;white-space:nowrap}
+.vinyl-label-artist{position:absolute;left:10%;right:10%;top:65%;font-size:.82em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vinyl-label-speed{position:absolute;left:8%;right:8%;top:80%;font-size:.6em;letter-spacing:.02em;white-space:nowrap}
+.vinyl-disc-lustre{position:absolute;inset:-3%;border-radius:50%;pointer-events:none;background:conic-gradient(from -38deg,transparent 0deg,#ffffff03 18deg,#ffffff24 48deg,#ffffff05 77deg,transparent 105deg,transparent 180deg,#ffffff16 224deg,#ffffff03 260deg,transparent 292deg);transform:rotate(calc(var(--tilt-y,0deg) * 1.5));opacity:calc(var(--vinyl-lustre-strength,.44) + var(--glare,0) * .08);mix-blend-mode:screen;mask-image:radial-gradient(circle,transparent 0 22%,#000 25%);-webkit-mask-image:radial-gradient(circle,transparent 0 22%,#000 25%)}
+.vinyl-disc-glare{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at var(--light-x,50%) var(--light-y,50%),#ffffff42 0%,#ffffff19 28%,transparent 72%);opacity:calc(var(--glare,0) * .30);mix-blend-mode:screen;mask-image:radial-gradient(circle,transparent 0 22%,#000 25%);-webkit-mask-image:radial-gradient(circle,transparent 0 22%,#000 25%)}
+.vinyl-disc-rings{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 .6px #ffffff28,inset 0 0 0 1.6px var(--vinyl-rim-color,#171815),inset -1px -1.5px 1px #0000001f,inset .5px .8px .7px #ffffff24;pointer-events:none}
+.vinyl-disc-hit{position:absolute;inset:0;border-radius:50%;clip-path:circle(50% at 50% 50%);pointer-events:none;touch-action:pan-y;cursor:default}
+.vinyl-scene[data-state="open"] .vinyl-disc-hit{pointer-events:auto}
+.vinyl-disc-hit:focus-visible{outline:0;box-shadow:inset 0 0 0 3px #c4d59d}
+.vinyl-caption{max-width:94%;margin:16px auto 0;text-align:left}
+.vinyl-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:18px;border-top:1px solid var(--line)}
+.vinyl-edition-note{font:8px var(--mono);letter-spacing:.08em;color:var(--scene-muted)}
+.vinyl-toggle{font-size:10px;white-space:nowrap;min-height:36px;padding:0 5px}
+.vinyl-toggle span{font-size:16px;margin-left:8px}
+.vinyl-help{font-size:11px;color:var(--scene-muted);line-height:1.8;margin-top:11px;min-height:20px}
+.vinyl-illustration-note{font-size:9px;line-height:1.8;color:var(--scene-muted);opacity:.8;margin-top:5px}
+.vinyl-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+html[data-theme="dark"] .vinyl-scene{--sleeve-paper:#292c24;--sleeve-shadow:#000000c9;--scene-muted:#a3ad94}
+html[data-theme="dark"] .vinyl-sleeve-front{border-color:#e4e8d51c}
+html[data-theme="dark"] .vinyl-sleeve-glare{opacity:calc(var(--glare) * .3)}
+html[data-theme="dark"] .vinyl-disc-lustre{opacity:calc(var(--vinyl-lustre-strength,.44) + .035 + var(--glare,0) * .08)}
+html[data-theme="dark"] .vinyl-disc-shadow{box-shadow:calc(4px + var(--shadow-x,0px)) calc(10px + var(--shadow-y,0px)) 23px -6px rgb(0 0 0 / calc(var(--vinyl-shadow-opacity,.30) * 1.5))}
+html[data-theme="dark"] .vinyl-sleeve-hit:focus-visible{outline-color:#c5dca8}
+.vinyl-scene[data-reduced-motion="true"]{--motion-time:0ms}
+@media(prefers-reduced-motion:reduce){.vinyl-carriage,.vinyl-sleeve-pose,.vinyl-disc-travel,.vinyl-disc-spin{transition:none!important}.vinyl-sleeve-tilt,.vinyl-disc-tilt{transform:none!important}.vinyl-disc-glare,.vinyl-sleeve-glare{opacity:0!important}}
+@media(max-width:700px){.vinyl-scene{margin:14px 0 0}.vinyl-stage{aspect-ratio:1.48}.vinyl-caption{margin-top:12px;max-width:100%}.vinyl-actions{gap:7px;padding-top:12px}.vinyl-edition-note{font-size:7px;letter-spacing:.03em}.vinyl-toggle{font-size:9px}.vinyl-help{font-size:10px}.vinyl-illustration-note{font-size:8px}.vinyl-disc-label{font-size:clamp(3px,1.1vw,7px)}.vinyl-sleeve-hit:focus-visible{outline-offset:6px}}
+
+/* Body alpha never affects label, lighting, hit areas, or transform wrappers. */
+.vinyl-disc-body{position:absolute;inset:0;border-radius:50%;background:rgba(var(--vinyl-rgb,23,24,21),var(--vinyl-material-alpha,1));pointer-events:none}
+.vinyl-disc-light-shade{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at var(--light-x,50%) var(--light-y,50%),transparent 25%,rgba(0,0,0,var(--vinyl-shade,.09)) 100%)}
+
+/* Palette and pattern alpha affect only this material layer, never the paper label. */
+.vinyl-pattern{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+
+/* Material v2: low-frequency density in translucent PVC; never a global opacity. */
+.vinyl-disc-depth{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 29% 37%,rgba(var(--vinyl-rgb),var(--vinyl-depth-alpha)) 0%,transparent 64%),radial-gradient(ellipse at 76% 67%,rgba(var(--vinyl-rgb),var(--vinyl-depth-alpha)) 0%,transparent 59%),radial-gradient(circle,transparent 0 61%,rgba(var(--vinyl-rgb),var(--vinyl-depth-alpha)) 69%,rgba(var(--vinyl-rgb),calc(var(--vinyl-depth-alpha) * 1.5)) 71%)}
+/* Stationary lighting over the rotating grooves; no per-frame geometry or filters. */
+.vinyl-disc-groove-light{position:absolute;inset:3%;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle,transparent 0 1.2px,rgba(255,255,255,var(--vinyl-groove-sheen,.075)) 1.6px,transparent 2px 3.5px);mask-image:conic-gradient(from -38deg,transparent 0deg,#000 46deg,transparent 94deg,transparent 180deg,#0009 228deg,transparent 278deg),radial-gradient(circle,transparent 0 33%,#000 36% 92%,transparent 96%);mask-composite:intersect;-webkit-mask-image:conic-gradient(from -38deg,transparent 0deg,#000 46deg,transparent 94deg,transparent 180deg,#0009 228deg,transparent 278deg),radial-gradient(circle,transparent 0 33%,#000 36% 92%,transparent 96%);-webkit-mask-composite:source-in;transform:rotate(calc(var(--tilt-y,0deg) * 1.5))}
