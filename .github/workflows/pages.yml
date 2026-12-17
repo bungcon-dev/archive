@@ -30,8 +30,16 @@ jobs:
         run: |
           grep -Fq "connect-src &#39;none&#39;" dist/index.html
           grep -Fq '/archive/assets/' dist/index.html
-          ! grep -RE '/api/(admin/|records)|ARCHIVE_DISCOGS_TOKEN|Authorization:[[:space:]]*' dist
-          test -z "$(find dist -type f \( -name '*.map' -o -name '*.db' -o -name '.env*' \) -print)"
+          if grep -lRE '/api/(admin/|records)|ARCHIVE_DISCOGS_TOKEN|Authorization:[[:space:]]*' dist; then
+            echo 'Refusing to publish backend or credential-handling code.' >&2
+            exit 1
+          fi
+          while IFS= read -r file; do
+            case "$file" in
+              dist/index.html|dist/locale-init.js|dist/theme-init.js|dist/assets/*.css|dist/assets/*.js) ;;
+              *) echo 'Refusing to publish a file outside the public build allowlist.' >&2; exit 1 ;;
+            esac
+          done < <(find dist -type f)
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: dist
