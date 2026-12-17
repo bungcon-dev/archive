@@ -45,3 +45,7 @@ npm run build:portable
 - docs/ORIGINAL-PROJECT.md: 분리 전 프로젝트 설명과 당시 실행 방법. frontend/backend 하위 경로는 원래 단일 저장소 기준입니다.
 
 DB, 업로드 이미지, 비밀번호, node_modules, dist는 포함하지 않습니다.
+
+## GitHub Pages 공개 미리보기
+
+`npm run build -- --mode pages`는 `/archive/` 하위 경로에 배포할 정적 미리보기를 생성합니다. `src/pages-preview.js`의 가상 예시만 표시하고 실제 컬렉션, Discogs, 관리자 화면, API 및 업로드 파일에 연결하지 않습니다. 일반 Vite 빌드와 통합 JAR은 기존 동작을 유지합니다. 운영 H2나 업로드 폴더를 Pages 빌드에 복사하지 마세요.
