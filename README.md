@@ -50,6 +50,6 @@ DB, 업로드 이미지, 비밀번호, node_modules, dist는 포함하지 않습
 
 `npm run build -- --mode pages`는 `/archive/` 하위 경로에 배포할 읽기 전용 미리보기를 생성합니다. 기본값은 가상 예시만 표시합니다.
 
-- 공개 목록을 연결하려면 저장소의 Actions 변수 `PAGES_API_ORIGIN`에 포트, 끝 슬래시, 경로 없이 `https://<터널 이름>.trycloudflare.com`을 지정합니다. 로컬에서 Pages 빌드를 검증할 때는 `VITE_PAGES_API_ORIGIN` 환경변수에 같은 형식의 값을 지정합니다.
+- 공개 목록을 연결하려면 저장소의 Actions 변수 `PAGES_LIVE_API_ORIGIN`에 포트, 끝 슬래시, 경로 없이 `https://<터널 이름>.trycloudflare.com`을 지정합니다. 로컬에서 Pages 빌드를 검증할 때는 `VITE_PAGES_API_ORIGIN` 환경변수에 같은 형식의 값을 지정합니다.
 - 대상은 Pages 사이트에서 CORS로 읽을 수 있는 공개 전용 `GET /api/records` JSON 배열이어야 합니다. 연결된 응답 자체는 누구나 읽을 수 있으므로 개인 메모·보관 위치 등 비공개 데이터는 서버가 응답에 넣지 않아야 합니다.
 - Pages는 인증 정보 없이 최대 5초 동안 목록만 요청합니다. 미설정, 연결 실패, 빈 목록일 때는 상태를 안내하고 예시만 표시합니다. 관리자 기능, 쓰기 요청, 외부 커버 및 라벨 파일은 지원하지 않습니다. 일반 Vite 빌드와 통합 JAR의 동작은 그대로입니다. 운영 H2나 업로드 폴더를 Pages 빌드에 복사하지 마세요.
