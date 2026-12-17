@@ -1,3 +1,4 @@
+import {discogsMessages} from './discogs-messages.js';
 import {labelMessages} from './label-messages.js';
 import {patternMessages} from './pattern-messages.js';
 import {appearanceMessages} from './appearance-messages.js';
@@ -10,7 +11,7 @@ const coreMessages={
  ja:{'core.language':'言語','core.chooseLanguage':'表示言語を選択'},
  en:{'core.language':'Language','core.chooseLanguage':'Choose display language'}
 };
-export const messages=Object.fromEntries(locales.map(locale=>[locale,{...coreMessages[locale],...labelMessages[locale],...appearanceMessages[locale],...patternMessages[locale],...mainMessages[locale],...vinylMessages[locale],...serverMessages[locale]}]));
+export const messages=Object.fromEntries(locales.map(locale=>[locale,{...coreMessages[locale],...labelMessages[locale],...appearanceMessages[locale],...patternMessages[locale],...mainMessages[locale],...discogsMessages[locale],...vinylMessages[locale],...serverMessages[locale]}]));
 export function normalizeLocale(value){const code=String(value||'').toLowerCase().split(/[-_]/)[0];return locales.includes(code)?code:null;}
 export function detectLocale(languages=[]){return languages.map(normalizeLocale).find(Boolean)||'en';}
 export function translate(locale,key,params={}){
