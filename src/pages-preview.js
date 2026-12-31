@@ -16,12 +16,6 @@ export const previewRecords = [
   {id:3,title:'Window Seat Tapes',artist:'Example Trio',format:'CD',status:'WANTED',year:2001},
 ];
 
-// Navigation only: this URL goes to the current computer, never to a public admin API.
-export const hostEditor = {
-  href:'http://127.0.0.1:8181/admin',
-  label:{ko:'음반 등록 (서버를 실행 중인 Mac에서만)',ja:'レコードを登録（サーバーを実行中のMacのみ）',en:'Add records (on the Mac running the server only)'},
-};
-
 export const previewCopy = {
   ko:{unconfigured:'공개 미리보기 · 예시 음반만 표시됩니다.',loading:'공개 목록을 불러오는 중 · 지금은 예시 음반만 표시됩니다.',unavailable:'공개 목록을 불러올 수 없어 예시 음반만 표시합니다.',empty:'공개 목록이 비어 있어 예시 음반만 표시합니다.',live:'공개 음반 목록 · 읽기 전용'},
   ja:{unconfigured:'公開プレビュー：サンプルのみ表示しています。',loading:'公開リストを取得中です。現在はサンプルのみ表示しています。',unavailable:'公開リストを取得できないため、サンプルのみ表示しています。',empty:'公開リストが空のため、サンプルのみ表示しています。',live:'公開レコード一覧（閲覧専用）'},
