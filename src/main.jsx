@@ -1,4 +1,4 @@
-import React, {useEffect,useRef,useState} from 'react';
+import React, {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {loadPagesRecords, previewRecords, previewCopy} from './pages-preview.js';
@@ -6,14 +6,14 @@ import {I18nProvider, useI18n, LanguageControl} from './i18n/I18n.jsx';
 const descriptor=(key,params={})=>({key,params});
 import VinylScene from './vinyl/VinylScene.jsx';
 import CoverImage from './vinyl/CoverImage.jsx';
-import VinylAppearanceEditor from './vinyl/VinylAppearanceEditor.jsx';
-import VinylLabelEditor from './vinyl/VinylLabelEditor.jsx';
-import {DEFAULT_LABEL,normalizeLabel,labelValidationKey,labelUploadErrorKey} from './vinyl/label.js';
-import {DEFAULT_VINYL_COLOR,DEFAULT_VINYL_FINISH,isVinylColor,normalizeAppearance} from './vinyl/appearance.js';
-import {DEFAULT_PATTERN,normalizePattern,patternValidationKey} from './vinyl/pattern.js';
+import {createRecordForm,recordPayload,releaseFields,validReleaseDate} from './manual-entry.js';
+const VinylAppearanceEditor=lazy(()=>import('./vinyl/VinylAppearanceEditor.jsx'));
+const VinylLabelEditor=lazy(()=>import('./vinyl/VinylLabelEditor.jsx'));
+import {labelValidationKey,labelUploadErrorKey} from './vinyl/label.js';
+import {APPEARANCE_PRESETS,DEFAULT_VINYL_COLOR,isVinylColor} from './vinyl/appearance.js';
+import {patternValidationKey} from './vinyl/pattern.js';
 const formats=['VINYL','CD','CASSETTE'];
 const isPages=import.meta.env.MODE==='pages';
-const blank={title:'',artist:'',format:'VINYL',status:'OWNED',year:'',genre:'',label:'',catalogNumber:'',condition:'NM',location:'',notes:'',coverUrl:'',sourceReleaseId:'',country:'',barcode:'',vinylColor:DEFAULT_VINYL_COLOR,vinylFinish:DEFAULT_VINYL_FINISH,...DEFAULT_PATTERN,vinylLabel:DEFAULT_LABEL};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function artwork(record){if(record.coverUrl)return record.coverUrl;const n=Number(record.id)||0;const colors=[['#e2dece','#213e42','#be684e'],['#c5cdd0','#2d4055','#bca87b'],['#dcd2bc','#bb4939','#2e392b'],['#292e30','#d2c8ab','#82958f'],['#c2cbbb','#536952','#e3d8b8']];const [a,b,c]=colors[n%colors.length];return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><rect width="500" height="500" fill="${a}"/><circle cx="250" cy="245" r="165" fill="${b}"/><path d="M0 400L500 175V500H0Z" fill="${c}"/><text x="28" y="39" font-family="monospace" font-size="12" fill="${b}">RECORD ARCHIVE</text><text x="28" y="475" font-family="monospace" font-size="10" fill="${a}">${esc((record.artist||'').slice(0,35).toUpperCase())}</text></svg>`);}
 function Icon({name,...props}){const paths={plus:<path d="M12 4v16M4 12h16"/>,search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,close:<path d="m5 5 14 14M19 5 5 19"/>,arrow:<path d="M20 12H4m7-7-7 7 7 7"/>,upload:<><path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/></>,menu:<path d="M4 8h16M4 16h16"/>,lock:<><rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></>,edit:<><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z"/></>,trash:<><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></>};return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>}
@@ -57,105 +57,131 @@ return <><header className="catalogue-header"><button className="icon-button" ar
 {isPages&&<p className="pages-preview-banner" role="status">{previewCopy[locale][pagesStatus]}</p>}
 {menu?<section className="catalogue-menu"><div><p className="eyebrow">{t('main.browse')}</p>{['ALL',...formats].map(f=><button key={f} className={format===f?'active':''} onClick={()=>{setFormat(f);setMenu(false);setSelected(null)}}>{f==='ALL'?t('main.allRecords'):t('main.format'+f)}</button>)}</div><div><label className="eyebrow" htmlFor="catalogueSearch">{t('main.findRecord')}</label><input id="catalogueSearch" className="line-input" placeholder={t('main.searchPlaceholder')} value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label={t('main.sort')} className="line-input" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">{t('main.recent')}</option><option value="artist">{t('main.artistSort')}</option><option value="year">{t('main.yearSort')}</option></select><button className="text-button" onClick={()=>{setMenu(false);setSelected(null)}}>{t('main.viewResults')}</button><p className="menu-foot">{t('main.quietPlace')}<br/>{t('main.musicTogether')}</p></div></section>:error?<ErrorState text={error} retry={load}/>:loading?<div className="empty-state">{t('main.loadingRecords')}</div>:selected?<RecordDetail record={selected} close={()=>setSelected(null)} navigate={navigate}/>:<main className="catalogue-main">{(query||format!=='ALL')&&<div className="active-filters"><span>{format==='ALL'?t('main.allFormats'):t('main.format'+format)} {query&&`/ ${query}`} · {list.length.toLocaleString(locale)}</span><button onClick={()=>{setQuery('');setFormat('ALL')}}>{t('main.reset')}</button></div>}{list.length?<div className="record-grid">{list.map(r=><button className="record-tile" key={r.id} onClick={()=>{setSelected(r);window.scrollTo(0,0)}} aria-label={`${r.title}, ${r.artist}`}><img src={artwork(r)} alt={t('main.coverAlt',{title:r.title})} loading="lazy"/><span className="record-code">{r.format==='VINYL'?'LP':r.format==='CASSETTE'?'CS':'CD'}-{String(r.id).padStart(3,'0')}</span><span className="record-name">{r.title}</span></button>)}</div>:<div className="empty-state"><div className="empty-vinyl"><i/></div><p className="eyebrow">{t('main.yourRhythm')}</p><h1>{query||format!=='ALL'?t('main.noMatch'):status==='WANTED'?t('main.wishlistEmpty'):t('main.collectionEmpty')}</h1>{!isPages&&<><p>{t('main.emptyHelp')}</p><button className="text-button" onClick={()=>navigate('/admin')}>{t('main.openAdmin')}</button></>}</div>}</main>}
 <footer className="catalogue-footer"><span>RECORD ARCHIVE</span><span>{t('main.recordCount',{count:list.length.toLocaleString(locale,{minimumIntegerDigits:3})})}</span>{!isPages&&<button onClick={()=>navigate('/admin')}>{t('main.manageCollection')}</button>}</footer></>}
-function RecordDetail({record:r,close,navigate}){const {t,message,locale}=useI18n();return <main className="record-detail"><button className="detail-back text-button" onClick={close}>{t('main.backCollection')}</button>{r.format==='VINYL'?<VinylScene key={r.id} record={r} cover={artwork(r)} fallback={artwork({...r,coverUrl:''})}/>:<div className="detail-cover"><CoverImage src={artwork(r)} fallback={artwork({...r,coverUrl:''})} alt={t('main.coverAlt',{title:r.title})}/></div>}<section className="detail-info"><p className="eyebrow">{t('main.format'+r.format)} / {String(r.id).padStart(3,'0')}</p><h1>{r.title}</h1><p className="detail-artist">{r.artist}</p><p className="status-dot">{r.status==='OWNED'?t('main.owned'):t('main.wanted')}</p><dl>{[[t('main.year'),r.year],[t('main.genre'),r.genre],[t('main.label'),r.label],[t('main.catalogueShort'),r.catalogNumber],[t('main.condition'),r.condition],[t('main.location'),r.location],[t('main.country'),r.country],[t('main.barcode'),r.barcode]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'–'}</dd></div>)}</dl>{r.notes&&<p className="detail-notes">{r.notes}</p>}{r.sourceReleaseId&&<p className="source-credit">{t('main.metadata')} <a href={'https://musicbrainz.org/release/'+r.sourceReleaseId} target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a></p>}{!isPages&&<button className="text-button" onClick={()=>navigate('/admin')}>{t('main.editAdmin')}</button>}</section></main>}
+function RecordDetail({record:r,close,navigate}){const {t}=useI18n();const release=r.releaseDetails??{};return <main className="record-detail"><button className="detail-back text-button" onClick={close}>{t('main.backCollection')}</button>{r.format==='VINYL'?<VinylScene key={r.id} record={r} cover={artwork(r)} fallback={artwork({...r,coverUrl:''})}/>:<div className="detail-cover"><CoverImage src={artwork(r)} fallback={artwork({...r,coverUrl:''})} alt={t('main.coverAlt',{title:r.title})}/></div>}<section className="detail-info"><p className="eyebrow">{t('main.format'+r.format)} / {String(r.id).padStart(3,'0')}</p><h1>{r.title}</h1><p className="detail-artist">{r.artist}</p><p className="status-dot">{r.status==='OWNED'?t('main.owned'):t('main.wanted')}</p><dl>{[[t('main.releaseDate'),release.released||r.year],[t('main.genre'),r.genre],[t('main.label'),r.label],[t('main.catalogueShort'),r.catalogNumber],[t('main.condition'),r.condition],[t('main.location'),r.location],[t('main.country'),r.country],[t('main.barcode'),r.barcode],...['style','formatDetails','matrixRunout','tracklist','credits','companies'].filter(key=>release[key]).map(key=>[t(key==='style'?'main.releaseStyle':'main.'+key),release[key]])].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'–'}</dd></div>)}</dl>{r.notes&&<p className="detail-notes">{r.notes}</p>}{!isPages&&<button className="text-button" onClick={()=>navigate('/admin')}>{t('main.editAdmin')}</button>}</section></main>}
 function ErrorState({text,retry}){const {t,message,locale}=useI18n();return <div className="error-state" role="alert"><p>{message(text)}</p><button className="text-button" onClick={retry}>{t('main.retry')}</button></div>}
-function Admin({records,loading,error,load,api,auth,setAuth,navigate,toast}){const {t,message,locale}=useI18n();const [password,setPassword]=useState(''),[loginError,setLoginError]=useState(''),[loggingIn,setLoggingIn]=useState(false),[editing,setEditing]=useState(null),[deleting,setDeleting]=useState(null),[busy,setBusy]=useState(false),[deleteError,setDeleteError]=useState(''),[query,setQuery]=useState(''),[format,setFormat]=useState('ALL');
+function Admin({records,loading,error,load,api,auth,setAuth,navigate,toast}){const {t,message,locale}=useI18n();const [password,setPassword]=useState(''),[loginError,setLoginError]=useState(''),[loggingIn,setLoggingIn]=useState(false),[editing,setEditing]=useState(null),[deleting,setDeleting]=useState(null),[busy,setBusy]=useState(false),[deleteError,setDeleteError]=useState(''),[query,setQuery]=useState(''),[format,setFormat]=useState('ALL');const draft=useRef(null);
+function openEditor(record={}){draft.current=null;setEditing(record)}
+function closeEditor(){draft.current=null;setEditing(null)}
 async function login(e){e.preventDefault();setLoggingIn(true);setLoginError('');try{const bytes=new TextEncoder().encode('admin:'+password);const token=btoa(Array.from(bytes,c=>String.fromCharCode(c)).join(''));await api('/api/admin/session',{},token);setAuth(token);setPassword('');load()}catch(e){setLoginError(e)}finally{setLoggingIn(false)}}
 async function remove(){setBusy(true);setDeleteError('');try{await api('/api/records/'+deleting.id,{method:'DELETE'});setDeleting(null);await load();toast(descriptor('main.deleted'))}catch(e){setDeleteError(e)}finally{setBusy(false)}}
 const list=records.filter(r=>(format==='ALL'||r.format===format)&&[r.title,r.artist,r.genre,r.catalogNumber].join(' ').toLowerCase().includes(query.toLowerCase()));
-return <><header className="admin-header"><button className="text-button" onClick={()=>navigate('/')}><Icon name="arrow"/> {t('main.collection')}</button><div className="admin-brand">RECORD ARCHIVE <span>/ {t('main.admin')}</span></div><div className="header-actions"><LanguageControl/><ThemeControl/>{auth?<button className="text-button" onClick={()=>{setAuth('');setEditing(null)}}>{t('main.logout')} <Icon name="lock"/></button>:<span className="secure-label"><Icon name="lock"/> {t('main.privateAccess')}</span>}</div></header>{!auth?<main className="login-layout"><div className="login-art"><div className="large-vinyl"><div><span>RECORD<br/>ARCHIVE</span><i/></div></div><span className="login-art-caption">{t('main.sideA')}</span></div><section className="login-panel"><p className="eyebrow">{t('main.archiveManagement')}</p><h1>{t('main.forRecord')}</h1><p className="login-copy">{t('main.loginCopy')}<br/>{t('main.loginStart')}</p><form onSubmit={login}><label className="field">{t('main.username')}<input value="admin" autoComplete="username" readOnly/></label><label className="field">{t('main.password')}<input type="password" autoComplete="current-password" placeholder={t('main.passwordPlaceholder')} value={password} onChange={e=>setPassword(e.target.value)} required/></label>{loginError&&<p className="form-error" role="alert">{message(loginError)}</p>}<button className="black-button login-submit" disabled={loggingIn}>{loggingIn?t('main.connecting'):t('main.enterArchive')} <span>→</span></button></form><p className="login-hint">{t('main.passwordHint')}<br/>{t('main.passwordPrivacy')}</p></section></main>:<main className="admin-main"><section className="admin-heading"><div><p className="eyebrow">{t('main.inventoryEyebrow')}</p><h1>{t('main.yourRecords')}<span>.</span></h1><p>{t('main.manageHelp')}</p></div><button className="black-button" onClick={()=>setEditing({...blank})}><Icon name="plus"/> {t('main.addRecord')}</button></section><section className="stats" aria-label={t('main.stats')}>{[[t('main.totalRecords'),records.length],[t('main.formatVINYL'),records.filter(r=>r.format==='VINYL').length],[t('main.cdCassette'),records.filter(r=>r.format!=='VINYL').length],[t('main.wishlist'),records.filter(r=>r.status==='WANTED').length]].map(([label,count])=><div key={label}><span>{label}</span><strong>{count.toLocaleString(locale,{minimumIntegerDigits:2})}</strong></div>)}</section><section className="inventory"><div className="inventory-toolbar"><label className="search-box"><Icon name="search"/><input type="search" aria-label={t('main.searchRecords')} placeholder={t('main.searchPlaceholder')} value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="toolbar-right"><span>{t('main.recordCount',{count:list.length.toLocaleString(locale)})}</span><select aria-label={t('main.formatFilter')} value={format} onChange={e=>setFormat(e.target.value)}><option value="ALL">{t('main.allFormats')}</option>{formats.map(f=><option key={f} value={f}>{t('main.format'+f)}</option>)}</select></div></div>{error?<ErrorState text={error} retry={load}/>:loading?<p className="table-loading">{t('main.loading')}</p>:<div className="table-scroll"><table><thead><tr><th>{t('main.recordArtist')}</th><th>{t('main.format')}</th><th>{t('main.year')}</th><th>{t('main.status')}</th><th>{t('main.location')}</th><th className="align-right">{t('main.manage')}</th></tr></thead><tbody>{list.map(r=><tr key={r.id}><td><button className="table-record" onClick={()=>setEditing({...blank,...r,year:r.year||''})}><img src={artwork(r)} alt=""/><span><strong>{r.title}</strong><small>{r.artist}</small></span></button></td><td className="mono">{t('main.format'+r.format)}</td><td className="muted mono">{r.year||'–'}</td><td><span className={'status-badge '+(r.status==='WANTED'?'wanted':'')}>{r.status==='OWNED'?t('main.collection'):t('main.wishlist')}</span></td><td className="muted mono">{r.location||'–'}</td><td><div className="row-actions"><button className="icon-button" aria-label={t('main.editRecordLabel',{title:r.title})} onClick={()=>setEditing({...blank,...r,year:r.year||''})}><Icon name="edit"/></button><button className="icon-button" aria-label={t('main.deleteRecordLabel',{title:r.title})} onClick={()=>{setDeleting(r);setDeleteError('')}}><Icon name="trash"/></button></div></td></tr>)}</tbody></table>{!list.length&&<div className="table-empty"><div className="mini-record"/><h2>{query||format!=='ALL'?t('main.noResults'):t('main.noRecords')}</h2><p>{query||format!=='ALL'?t('main.differentSearch'):t('main.startSimple')}</p><button className="text-button" onClick={()=>query||format!=='ALL'?(setQuery(''),setFormat('ALL')):setEditing({...blank})}>{query||format!=='ALL'?t('main.resetFilters'):t('main.addFirst')}</button></div>}</div>}</section><footer className="admin-footer"><span>RECORD ARCHIVE / {t('main.personalEdition')}</span><span>{t('main.localDatabase')}</span></footer></main>}{auth&&editing&&<Editor record={editing} close={()=>setEditing(null)} api={api} saved={async()=>{setEditing(null);await load();toast(descriptor(editing.id?'main.updated':'main.added'))}}/>}{auth&&deleting&&<Modal title={t('main.deleteRecord')} close={()=>!busy&&setDeleting(null)}><h2 className="confirm-title">{t('main.confirmDelete')}</h2><p className="confirm-copy">{deleting.title} / {deleting.artist}<br/>{t('main.deleteWarning')}</p>{deleteError&&<p role="alert" className="form-error">{message(deleteError)}</p>}<div className="confirm-actions"><button className="outline-button" onClick={()=>setDeleting(null)} disabled={busy}>{t('main.cancel')}</button><button className="black-button" onClick={remove} disabled={busy}>{busy?t('main.deleting'):t('main.deleteRecord')}</button></div></Modal>}</>}
-function Modal({title,close,children,drawer=false}){const {t,message,locale}=useI18n();const ref=useRef();useEffect(()=>{const el=ref.current;el.showModal();return()=>el.close()},[]);return <dialog ref={ref} className={drawer?'editor-dialog':'confirm-dialog'} onCancel={e=>{e.preventDefault();close()}}><div className="modal-header"><span>{title}</span><div className="modal-header-actions"><LanguageControl/><button className="icon-button" aria-label={t('main.close')} onClick={close}><Icon name="close"/></button></div></div>{children}</dialog>}
-function AlbumSearch({api,onPick,onManual,onBusy,initialTitle='',initialArtist=''}) {const {t,message,locale}=useI18n();
-  const [title,setTitle]=useState(initialTitle),[artist,setArtist]=useState(initialArtist),[format,setFormat]=useState('ALL');
-  const [results,setResults]=useState(null),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[error,setError]=useState('');
-  const [searching,setSearching]=useState(false),[picking,setPicking]=useState(''),[stage,setStage]=useState('');
-  const lastQuery=useRef(null),alive=useRef(true),request=useRef(0);
-  useEffect(()=>()=>{alive.current=false},[]);
-  async function search(nextOffset=0,reuse=false){
-    if(searching||picking)return;
-    const values=reuse?lastQuery.current:{title:title.trim(),artist:artist.trim(),format};
-    if(!values?.title&&!values?.artist){setError(descriptor('main.searchRequired'));return}
-    const ticket=++request.current;setSearching(true);setError('');onBusy(true);
-    try{const data=await api('/api/admin/catalog/search?'+new URLSearchParams({...values,offset:String(nextOffset)}));
-      if(!alive.current||ticket!==request.current)return;
-      lastQuery.current=values;setResults(data.results);setTotal(data.total);setOffset(data.offset);
-    }catch(e){if(alive.current)setError(e)}finally{if(alive.current){setSearching(false);onBusy(false)}}
+return <><header className="admin-header"><button className="text-button" onClick={()=>navigate('/')}><Icon name="arrow"/> {t('main.collection')}</button><div className="admin-brand">RECORD ARCHIVE <span>/ {t('main.admin')}</span></div><div className="header-actions"><LanguageControl/><ThemeControl/>{auth?<button className="text-button" onClick={()=>{setAuth('');closeEditor()}}>{t('main.logout')} <Icon name="lock"/></button>:<span className="secure-label"><Icon name="lock"/> {t('main.privateAccess')}</span>}</div></header>{!auth?<main className="login-layout"><div className="login-art"><div className="large-vinyl"><div><span>RECORD<br/>ARCHIVE</span><i/></div></div><span className="login-art-caption">{t('main.sideA')}</span></div><section className="login-panel"><p className="eyebrow">{t('main.archiveManagement')}</p><h1>{t('main.forRecord')}</h1><p className="login-copy">{t('main.loginCopy')}<br/>{t('main.loginStart')}</p>{editing&&<p className="form-error" role="status">{t('main.resumeAfterLogin')}</p>}<form onSubmit={login}><label className="field">{t('main.username')}<input value="admin" autoComplete="username" readOnly/></label><label className="field">{t('main.password')}<input type="password" autoComplete="current-password" placeholder={t('main.passwordPlaceholder')} value={password} onChange={e=>setPassword(e.target.value)} required/></label>{loginError&&<p className="form-error" role="alert">{message(loginError)}</p>}<button className="black-button login-submit" disabled={loggingIn}>{loggingIn?t('main.connecting'):t('main.enterArchive')} <span>→</span></button></form><p className="login-hint">{t('main.passwordHint')}<br/>{t('main.passwordPrivacy')}</p></section></main>:<main className="admin-main"><section className="admin-heading"><div><p className="eyebrow">{t('main.inventoryEyebrow')}</p><h1>{t('main.yourRecords')}<span>.</span></h1><p>{t('main.manageHelp')}</p></div><button className="black-button" onClick={()=>openEditor()}><Icon name="plus"/> {t('main.addRecord')}</button></section><section className="stats" aria-label={t('main.stats')}>{[[t('main.totalRecords'),records.length],[t('main.formatVINYL'),records.filter(r=>r.format==='VINYL').length],[t('main.cdCassette'),records.filter(r=>r.format!=='VINYL').length],[t('main.wishlist'),records.filter(r=>r.status==='WANTED').length]].map(([label,count])=><div key={label}><span>{label}</span><strong>{count.toLocaleString(locale,{minimumIntegerDigits:2})}</strong></div>)}</section><section className="inventory"><div className="inventory-toolbar"><label className="search-box"><Icon name="search"/><input type="search" aria-label={t('main.searchRecords')} placeholder={t('main.searchPlaceholder')} value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="toolbar-right"><span>{t('main.recordCount',{count:list.length.toLocaleString(locale)})}</span><select aria-label={t('main.formatFilter')} value={format} onChange={e=>setFormat(e.target.value)}><option value="ALL">{t('main.allFormats')}</option>{formats.map(f=><option key={f} value={f}>{t('main.format'+f)}</option>)}</select></div></div>{error?<ErrorState text={error} retry={load}/>:loading?<p className="table-loading">{t('main.loading')}</p>:<div className="table-scroll"><table><thead><tr><th>{t('main.recordArtist')}</th><th>{t('main.format')}</th><th>{t('main.year')}</th><th>{t('main.status')}</th><th>{t('main.location')}</th><th className="align-right">{t('main.manage')}</th></tr></thead><tbody>{list.map(r=><tr key={r.id}><td><button className="table-record" onClick={()=>openEditor(r)}><img src={artwork(r)} alt=""/><span><strong>{r.title}</strong><small>{r.artist}</small></span></button></td><td className="mono">{t('main.format'+r.format)}</td><td className="muted mono">{r.year||'–'}</td><td><span className={'status-badge '+(r.status==='WANTED'?'wanted':'')}>{r.status==='OWNED'?t('main.collection'):t('main.wishlist')}</span></td><td className="muted mono">{r.location||'–'}</td><td><div className="row-actions"><button className="icon-button" aria-label={t('main.editRecordLabel',{title:r.title})} onClick={()=>openEditor(r)}><Icon name="edit"/></button><button className="icon-button" aria-label={t('main.deleteRecordLabel',{title:r.title})} onClick={()=>{setDeleting(r);setDeleteError('')}}><Icon name="trash"/></button></div></td></tr>)}</tbody></table>{!list.length&&<div className="table-empty"><div className="mini-record"/><h2>{query||format!=='ALL'?t('main.noResults'):t('main.noRecords')}</h2><p>{query||format!=='ALL'?t('main.differentSearch'):t('main.startSimple')}</p><button className="text-button" onClick={()=>query||format!=='ALL'?(setQuery(''),setFormat('ALL')):openEditor()}>{query||format!=='ALL'?t('main.resetFilters'):t('main.addFirst')}</button></div>}</div>}</section><footer className="admin-footer"><span>RECORD ARCHIVE / {t('main.personalEdition')}</span><span>{t('main.localDatabase')}</span></footer></main>}{auth&&editing&&<Editor record={editing} draft={draft} close={closeEditor} api={api} saved={async()=>{closeEditor();await load();toast(descriptor(editing.id?'main.updated':'main.added'))}}/>}{auth&&deleting&&<Modal title={t('main.deleteRecord')} close={()=>!busy&&setDeleting(null)}><h2 className="confirm-title">{t('main.confirmDelete')}</h2><p className="confirm-copy">{deleting.title} / {deleting.artist}<br/>{t('main.deleteWarning')}</p>{deleteError&&<p role="alert" className="form-error">{message(deleteError)}</p>}<div className="confirm-actions"><button className="outline-button" onClick={()=>setDeleting(null)} disabled={busy}>{t('main.cancel')}</button><button className="black-button" onClick={remove} disabled={busy}>{busy?t('main.deleting'):t('main.deleteRecord')}</button></div></Modal>}</>}
+function Modal({title,close,children,drawer=false}){const {t,message,locale}=useI18n();const ref=useRef();useEffect(()=>{const el=ref.current;el.showModal();if(drawer)el.querySelector('input[name=title]')?.focus({preventScroll:true});return()=>el.close()},[drawer]);return <dialog ref={ref} aria-label={title} className={drawer?'editor-dialog':'confirm-dialog'} onCancel={e=>{e.preventDefault();close()}}><div className="modal-header"><span>{title}</span><div className="modal-header-actions"><LanguageControl/><button className="icon-button" aria-label={t('main.close')} onClick={close}><Icon name="close"/></button></div></div>{children}</dialog>}
+function Editor({record,close,api,saved,draft}) {
+  const {t,message}=useI18n();
+  const [form,setForm]=useState(()=>draft.current?.form??createRecordForm(record));
+  const [file,setFile]=useState(()=>draft.current?.file??null);
+  const [labelFile,setLabelFile]=useState(()=>draft.current?.labelFile??null);
+  const [busy,setBusy]=useState(false),[labelBusy,setLabelBusy]=useState(false),[error,setError]=useState('');
+  const [showDesign,setShowDesign]=useState(false);
+  const coverInput=useRef(null);
+  const preview=useObjectUrl(file),labelPreview=useObjectUrl(labelFile);
+  const locked=busy||labelBusy;
+  useEffect(()=>{draft.current={form,file,labelFile}},[draft,form,file,labelFile]);
+  function update(e){const {name,value}=e.currentTarget; setForm(old=>({...old,[name]:value}));}
+  function updateRelease(e){const {name,value}=e.currentTarget; setForm(old=>({...old,releaseDetails:{...old.releaseDetails,[name]:value}}));}
+  function selectCover(e){
+    const chosen=e.currentTarget.files?.[0]; e.currentTarget.value='';
+    if(!chosen)return;
+    if(!['image/jpeg','image/png'].includes(chosen.type)||chosen.size>5*1024*1024){setError(descriptor('main.fileError'));return;}
+    setFile(chosen);setError('');
   }
-  async function pick(result){
-    if(searching||picking)return;setPicking(result.sourceReleaseId);setError('');onBusy(true);setStage(descriptor('main.loadingRelease'));
-    try{const detail=await api('/api/admin/catalog/releases/'+result.sourceReleaseId);let coverUrl='',warning='';
-      if(detail.hasCover){setStage(descriptor('main.loadingCover'));try{const image=await api('/api/admin/catalog/releases/'+result.sourceReleaseId+'/cover',{method:'POST'});coverUrl=image.url||'';warning=image.warning||''}catch(e){warning=descriptor('main.coverFailed')}}
-      else warning=descriptor('main.coverMissing');
-      if(alive.current)onPick({...detail,coverUrl},warning);
-    }catch(e){if(alive.current)setError(e)}finally{if(alive.current){setPicking('');setStage('');onBusy(false)}}
-  }
-  function enter(e){if(e.key==='Enter'){e.preventDefault();search()}}
-  return <section className="album-search" aria-label={t('main.onlineSearch')}>
-    <div className="search-intro"><span className="eyebrow">{t('main.searchEyebrow')}</span><h2>{t('main.startAlbum')}</h2><p>{t('main.searchHelp')}<br/>{t('main.editBeforeSave')}</p></div>
-    <div className="search-inputs"><Field label={t('main.albumTitle')} name="searchTitle" value={title} onChange={e=>setTitle(e.target.value)} onKeyDown={enter} placeholder={t('main.titleExample')} maxLength={200} disabled={searching||!!picking}/><Field label={t('main.artistOptional')} name="searchArtist" value={artist} onChange={e=>setArtist(e.target.value)} onKeyDown={enter} placeholder={t('main.artistExample')} maxLength={200} disabled={searching||!!picking}/><div className="search-controls"><select aria-label={t('main.searchFormat')} value={format} onChange={e=>setFormat(e.target.value)} disabled={searching||!!picking}><option value="ALL">{t('main.allFormats')}</option>{formats.map(f=><option key={f} value={f}>{t('main.format'+f)}</option>)}</select><button type="button" className="black-button" onClick={()=>search()} disabled={searching||!!picking}><Icon name="search"/>{searching?t('main.searching'):t('main.searchAlbums')}</button></div></div>
-    {error&&<p className="form-error" role="alert">{message(error)}</p>}{picking&&<p className="search-status" role="status">{message(stage)}</p>}
-    {results!==null&&<div className="search-result-section"><div className="result-count"><span>{t('main.releaseCount',{count:total.toLocaleString(locale)})}</span><span>{t('main.releaseColumns')}</span></div>{results.length===0?<div className="no-search-results"><p>{t('main.noRelease')}</p><small>{t('main.searchTip')}</small></div>:<div className="release-results">{results.map(r=><button type="button" className="release-result" key={r.sourceReleaseId} onClick={()=>pick(r)} disabled={searching||!!picking} aria-label={t('main.selectRelease',{title:r.title,artist:r.artist,year:r.year||t('main.unknownYear'),country:r.country||t('main.unknownCountry'),formats:(r.formats||[]).join(', ')||t('main.unknownFormat')})}><span className="release-mark" aria-hidden="true"><i/></span><span className="release-text"><strong>{r.title}</strong><span>{r.artist}</span><small>{[r.year||t('main.unknownYear'),r.country||t('main.unknownCountry'),(r.formats||[]).join(' + ')||t('main.unknownFormat')].join(' / ')}</small><small>{[r.label,r.catalogNumber].filter(Boolean).join(' · ')||t('main.noLabelCatalogue')}</small></span><span className="release-pick">{picking===r.sourceReleaseId?'…':'↗'}</span></button>)}</div>}{total>10&&<div className="search-pagination"><button type="button" className="text-button" disabled={offset===0||searching||!!picking} onClick={()=>search(Math.max(0,offset-10),true)}>{t('main.prev')}</button><span>{(Math.floor(offset/10)+1).toLocaleString(locale)} / {Math.ceil(total/10).toLocaleString(locale)}</span><button type="button" className="text-button" disabled={offset+10>=total||searching||!!picking} onClick={()=>search(offset+10,true)}>{t('main.next')}</button></div>}</div>}
-    <div className="search-bottom"><p>{t('main.sourceCredits')}<br/>{t('main.sourceCaveat')}</p><button type="button" className="text-button" onClick={onManual} disabled={searching||!!picking}>{t('main.manualEntry')}</button></div>
-  </section>
-}
-function Editor({record,close,api,saved}) {const {t,message,locale}=useI18n();
-  const [form,setForm]=useState(()=>({...blank,...Object.fromEntries(Object.entries(record).map(([k,v])=>[k,v??''])),...normalizeAppearance(record),...normalizePattern(record),vinylLabel:normalizeLabel(record.vinylLabel)}));
-  const [mode,setMode]=useState(record.id?'manual':'search'),[file,setFile]=useState(null),[preview,setPreview]=useState(''),[busy,setBusy]=useState(false),[searchBusy,setSearchBusy]=useState(false),[error,setError]=useState(''),[importNotice,setImportNotice]=useState('');
-  const [labelFile,setLabelFile]=useState(null),[labelPreview,setLabelPreview]=useState(''),[labelBusy,setLabelBusy]=useState(false);
-  useEffect(()=>{if(!labelFile){setLabelPreview('');return}const url=URL.createObjectURL(labelFile);setLabelPreview(url);return()=>URL.revokeObjectURL(url)},[labelFile]);
-  const previewForm=labelPreview?{...form,vinylLabel:{...form.vinylLabel,imageUrl:labelPreview}}:form;
-  useEffect(()=>{if(!file){setPreview('');return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file]);
-  function update(e){setForm({...form,[e.target.name]:e.target.value})}
-  function choose(e){const chosen=e.target.files[0];if(!chosen)return;if(!['image/jpeg','image/png'].includes(chosen.type)||chosen.size>5*1024*1024){setError(descriptor('main.fileError'));e.target.value='';return}setFile(chosen);setError('')}
-  function applyAlbum(data,warning){
-    const replacements={};for(const key of ['title','artist','genre','label','catalogNumber','sourceReleaseId','country','barcode'])replacements[key]=data[key]||'';
-    replacements.year=data.year||'';replacements.format=formats.includes(data.format)?data.format:'';replacements.coverUrl=data.coverUrl||'';
-    setForm(old=>({...old,...replacements}));setFile(null);setSearchBusy(false);setMode('manual');setError('');
-    setImportNotice([warning,!replacements.format?descriptor('main.formatWarning'):''].filter(Boolean));
-  }
+  function removeCover(){setFile(null);setForm(old=>({...old,coverUrl:''}));setError('');}
+  function chooseColor(color){setForm(old=>({...old,vinylColor:color.toUpperCase()}));setError('');}
   async function submit(e){
-    e.preventDefault();if(mode==='search'||busy||labelBusy)return;
-    if(!form.title.trim()||!form.artist.trim()||!form.format){setError(descriptor('main.requiredFields'));return}
-    if(form.format==='VINYL'&&!isVinylColor(form.vinylColor)){setError(descriptor('appearance.errorColor'));return}
-    const patternError=patternValidationKey(form);
-    if(form.format==='VINYL'&&patternError){setError(descriptor(patternError));return}
+    e.preventDefault();if(locked)return;
+    if(!form.title.trim()||!form.artist.trim()){setError(descriptor('main.requiredFields'));return;}
+    if(!validReleaseDate(form.releaseDetails.released.trim())){setError(descriptor('main.releaseDateError'));return;}
+    if(form.format==='VINYL'){
+      if(!isVinylColor(form.vinylColor)){setError(descriptor('appearance.errorColor'));return;}
+      const patternError=patternValidationKey(form);
+      if(patternError){setError(descriptor(patternError));return;}
+    }
     const labelError=labelValidationKey(form.vinylLabel);
-    if(labelError){setError(descriptor(labelError));return}
+    if(labelError){setError(descriptor(labelError));return;}
     setBusy(true);setError('');
+    let next={form,file,labelFile};
+    function remember(change){next={...next,...change};draft.current=next;setForm(next.form);setFile(next.file);setLabelFile(next.labelFile);}
     try{
-      let coverUrl=form.coverUrl||'',vinylLabel=normalizeLabel(form.vinylLabel);
-      if(labelFile){
-        const fd=new FormData();fd.append('file',labelFile);
-        let uploaded;try{uploaded=await api('/api/labels',{method:'POST',body:fd})}catch(error){throw error?.key?error:descriptor(labelUploadErrorKey(error))}
-        vinylLabel={...vinylLabel,imageUrl:uploaded.url};
-        // Keep a successful upload reference for retry if the record save fails.
-        setForm(old=>({...old,vinylLabel:{...old.vinylLabel,imageUrl:uploaded.url}}));setLabelFile(null);
+      if(next.labelFile){
+        const body=new FormData();body.append('file',next.labelFile);
+        let uploaded;try{uploaded=await api('/api/labels',{method:'POST',body});}catch(error){throw error?.key?error:descriptor(labelUploadErrorKey(error));}
+        remember({form:{...next.form,vinylLabel:{...next.form.vinylLabel,imageUrl:uploaded.url}},labelFile:null});
       }
-      if(file){const fd=new FormData();fd.append('file',file);coverUrl=(await api('/api/covers',{method:'POST',body:fd})).url;setForm(old=>({...old,coverUrl}));setFile(null)}
-      const payload={};for(const key of Object.keys(blank))payload[key]=typeof form[key]==='string'?form[key].trim():form[key];
-      payload.vinylColor=isVinylColor(form.vinylColor)?form.vinylColor:normalizeAppearance(record).vinylColor;
-      Object.assign(payload,normalizePattern(patternError?record:form));payload.vinylLabel=vinylLabel;
-      payload.coverUrl=coverUrl;payload.year=form.year===''?null:Number(form.year);
-      await api('/api/records'+(form.id?'/'+form.id:''),{method:form.id?'PUT':'POST',body:JSON.stringify(payload)});await saved();
-    }catch(error){setError(error)}finally{setBusy(false)}
+      if(next.file){
+        const body=new FormData();body.append('file',next.file);
+        const uploaded=await api('/api/covers',{method:'POST',body});
+        remember({form:{...next.form,coverUrl:uploaded.url},file:null});
+      }
+      await api('/api/records'+(form.id?'/'+form.id:''),{method:form.id?'PUT':'POST',body:JSON.stringify(recordPayload(next.form))});
+      await saved();
+    }catch(error){setError(error);}finally{setBusy(false);}
   }
-  return <Modal title={form.id?t('main.editRecord',{id:String(form.id).padStart(3,'0')}):t('main.newRecord')} close={()=>!busy&&!labelBusy&&!searchBusy&&close()} drawer>
-    <div className="entry-tabs"><button type="button" className={mode==='search'?'active':''} onClick={()=>setMode('search')} disabled={busy||searchBusy}>{t('main.searchAlbum')}</button><button type="button" className={mode==='manual'?'active':''} onClick={()=>setMode('manual')} disabled={busy||searchBusy}>{t('main.recordDetails')}</button></div>
-    {mode==='search'?<AlbumSearch api={api} onPick={applyAlbum} onBusy={setSearchBusy} onManual={()=>setMode('manual')} initialTitle={form.title} initialArtist={form.artist}/>:<form onSubmit={submit} className="editor-form">
-    <div className="editor-intro"><h2>{form.sourceReleaseId?t('main.makeOwn'):form.id?t('main.editIntro'):t('main.addIntro')}</h2><p>{form.sourceReleaseId?t('main.reviewImport'):t('main.requiredHelp')}</p></div>
-    {form.sourceReleaseId&&<div className="import-source"><span>{t('main.imported')}</span><a href={'https://musicbrainz.org/release/'+form.sourceReleaseId} target="_blank" rel="noopener noreferrer">{t('main.viewRelease')}</a><small>{t('main.editionHint')}</small></div>}
-    {message(importNotice)&&<p className="import-notice" role="status">{message(importNotice)}</p>}
-    <div className="cover-upload"><img src={preview||artwork(form)} alt={t('main.coverPreview')}/><div><label className="upload-label" htmlFor="coverFile"><Icon name="upload"/> {form.coverUrl?t('main.changeCover'):t('main.uploadCover')}</label><input className="file-input-native" id="coverFile" type="file" accept="image/jpeg,image/png" onChange={choose} disabled={busy}/><p className="selected-file" aria-live="polite">{file?.name||t('main.noFile')}</p><p>{t('main.fileLimit')}<br/>{t('main.coverDefault')}</p>{(file||form.coverUrl)&&<button className="text-button" type="button" onClick={()=>{setFile(null);setForm({...form,coverUrl:''});document.getElementById('coverFile').value=''}}>{t('main.removeCover')}</button>}</div></div>
-    <div className="editor-fields"><Field label={t('main.titleRequired')} name="title" value={form.title} onChange={update} placeholder={t('main.albumTitle')} required maxLength={200} wide/><Field label={t('main.artistRequired')} name="artist" value={form.artist} onChange={update} placeholder={t('main.artistName')} required maxLength={200} wide/>
-    <Field label={t('main.formatRequired')} name="format" value={form.format} onChange={update} required options={[['',t('main.selectFormat')],...formats.map(f=>[f,t('main.format'+f)])]}/><Field label={t('main.status')} name="status" value={form.status} onChange={update} options={[['OWNED',t('main.collection')],['WANTED',t('main.wishlist')]]}/>
-    <Field label={t('main.editionYear')} name="year" type="number" value={form.year} onChange={update} placeholder="2026" min="1800" max="2200"/><Field label={t('main.genre')} name="genre" value={form.genre} onChange={update} placeholder={t('main.genreExample')} maxLength={120}/><Field label={t('main.label')} name="label" value={form.label} onChange={update} placeholder={t('main.label')} maxLength={200}/><Field label={t('main.catalogue')} name="catalogNumber" value={form.catalogNumber} onChange={update} placeholder="CAT-001" maxLength={100}/>
-    <Field label={t('main.countryRegion')} name="country" value={form.country} onChange={update} placeholder="JP, US, KR…" maxLength={100}/><Field label={t('main.barcode')} name="barcode" value={form.barcode} onChange={update} placeholder={t('main.barcodeNumber')} maxLength={100}/>
-    <Field label={t('main.condition')} name="condition" value={form.condition} onChange={update} options={['NM','M','VG+','VG','G','F','P']}/><Field label={t('main.location')} name="location" value={form.location} onChange={update} placeholder="A-01" maxLength={100}/><label className="field wide">{t('main.notes')}<textarea name="notes" value={form.notes} onChange={update} placeholder={t('main.notesPlaceholder')} maxLength={5000}/></label></div>
-    {form.format==='VINYL'&&<><VinylAppearanceEditor record={previewForm} onChange={patch=>{setForm(old=>({...old,...patch}));setError('')}} disabled={busy||labelBusy}/><VinylLabelEditor record={form} onChange={patch=>{setForm(old=>({...old,vinylLabel:{...old.vinylLabel,...patch}}));setError('')}} file={labelFile} onFileChange={chosen=>{setLabelFile(chosen);setError('')}} previewUrl={labelPreview} disabled={busy} onBusyChange={setLabelBusy}/></>}
-    {error&&<p className="form-error" role="alert">{message(error)}</p>}<div className="editor-actions"><button type="button" className="outline-button" disabled={busy||labelBusy} onClick={close}>{t('main.cancel')}</button><button type="submit" className="black-button" disabled={busy||labelBusy}>{busy?t('main.saving'):form.id?t('main.saveChanges'):t('main.addRecord')} <span>→</span></button></div>
-    <p className="editor-footnote">{t('main.storageNote')}</p>
-    </form>}
-  </Modal>
+  const previewForm=labelPreview?{...form,vinylLabel:{...form.vinylLabel,imageUrl:labelPreview}}:form;
+  const color=(isVinylColor(form.vinylColor)?form.vinylColor:DEFAULT_VINYL_COLOR).toUpperCase();
+  const coverFallback=artwork({...form,coverUrl:''});
+  return <Modal title={form.id?t('main.editRecord',{id:String(form.id).padStart(3,'0')}):t('main.newRecord')} close={()=>!locked&&close()} drawer>
+    <form onSubmit={submit} className="editor-form manual-entry">
+      <fieldset disabled={locked} className="manual-fields">
+        <legend>{t('main.recordDetails')}</legend>
+        <p className="manual-hint">{t('main.requiredHelp')}</p>
+        <div className="editor-fields">
+          <Field label={t('main.titleRequired')} name="title" value={form.title} onChange={update} required maxLength={200} wide/>
+          <Field label={t('main.artistRequired')} name="artist" value={form.artist} onChange={update} required maxLength={200} wide/>
+          <Field label={t('main.format')} name="format" value={form.format} onChange={update} options={formats.map(f=>[f,t('main.format'+f)])}/>
+          <Field label={t('main.releaseDate')} name="released" value={form.releaseDetails.released} onChange={updateRelease} placeholder="1984 / 1984-06-01" maxLength={releaseFields.released}/>
+          <Field label={t('main.label')} name="label" value={form.label} onChange={update} maxLength={200}/>
+          <Field label={t('main.catalogue')} name="catalogNumber" value={form.catalogNumber} onChange={update} placeholder="CAT-001" maxLength={100}/>
+          <Field label={t('main.countryRegion')} name="country" value={form.country} onChange={update} maxLength={100}/>
+          <Field label={t('main.genre')} name="genre" value={form.genre} onChange={update} maxLength={120}/>
+          <Field label={t('main.releaseStyle')} name="style" value={form.releaseDetails.style} onChange={updateRelease} maxLength={releaseFields.style} wide/>
+        </div>
+      </fieldset>
+      <fieldset disabled={locked} className="manual-fields">
+        <legend>{t('main.coverSection')}</legend>
+        <div className="cover-upload"><CoverImage src={preview||form.coverUrl||coverFallback} fallback={coverFallback} alt={t('main.coverPreview')}/>
+          <div><input ref={coverInput} hidden type="file" accept="image/jpeg,image/png" onChange={selectCover}/>
+            <button type="button" className="upload-label" onClick={()=>coverInput.current?.click()}><Icon name="upload"/> {file||form.coverUrl?t('main.changeCover'):t('main.uploadCover')}</button>
+            {file&&<p className="selected-file" aria-live="polite">{file.name}</p>}
+            <p>{t('main.fileLimit')}</p>
+            {(file||form.coverUrl)&&<button className="text-button" type="button" onClick={removeCover}>{t('main.removeCover')}</button>}
+          </div>
+        </div>
+      </fieldset>
+      {form.format==='VINYL'&&<fieldset disabled={locked} className="manual-fields">
+        <legend>{t('main.vinylColor')}</legend>
+        <div className="quick-colors">
+          {APPEARANCE_PRESETS.filter(p=>p.id!=='clear').map(p=><button type="button" className="color-swatch" key={p.id} aria-pressed={color===p.vinylColor.toUpperCase()} aria-label={t(`main.color.${p.id}`)} title={t(`main.color.${p.id}`)} style={{'--swatch':p.vinylColor}} onClick={()=>chooseColor(p.vinylColor)}/>)}
+          <label className="custom-color"><span>{t('main.customVinylColor')}</span><input type="color" value={color} onChange={e=>chooseColor(e.currentTarget.value)}/></label>
+        </div>
+      </fieldset>}
+      <details className="manual-options"><summary>{t('main.optionalDetails')}</summary>
+        <fieldset disabled={locked} className="manual-fields editor-fields">
+          <Field label={t('main.formatDetails')} name="formatDetails" value={form.releaseDetails.formatDetails} onChange={updateRelease} placeholder={'2LP, 12\", 33⅓ RPM, Stereo'} maxLength={releaseFields.formatDetails} wide/>
+          <Field label={t('main.barcode')} name="barcode" value={form.barcode} onChange={update} maxLength={100}/>
+          <Field label={t('main.matrixRunout')} name="matrixRunout" value={form.releaseDetails.matrixRunout} onChange={updateRelease} maxLength={releaseFields.matrixRunout}/>
+          {['tracklist','credits','companies'].map(field=><label className="field wide" key={field}>{t(`main.${field}`)}<textarea name={field} value={form.releaseDetails[field]} onChange={updateRelease} maxLength={releaseFields[field]}/></label>)}
+          <label className="field wide">{t('main.notes')}<textarea name="notes" value={form.notes} onChange={update} maxLength={5000}/></label>
+          <Field label={t('main.status')} name="status" value={form.status} onChange={update} options={[['OWNED',t('main.collection')],['WANTED',t('main.wishlist')]]}/>
+          <Field label={t('main.condition')} name="condition" value={form.condition} onChange={update} options={['','NM','M','VG+','VG','G','F','P',...[form.condition].filter(v=>v&&!['NM','M','VG+','VG','G','F','P'].includes(v))]}/>
+          <Field label={t('main.location')} name="location" value={form.location} onChange={update} maxLength={200}/>
+        </fieldset>
+      </details>
+      {form.id&&form.format==='VINYL'&&<details className="manual-options" onToggle={e=>{if(e.currentTarget.open)setShowDesign(true);}}><summary>{t('main.existingVinylDesign')}</summary>
+        {showDesign&&<Suspense fallback={<p className="manual-hint">{t('main.loading')}</p>}>
+          <VinylAppearanceEditor record={previewForm} onChange={patch=>{setForm(old=>({...old,...patch}));setError('');}} disabled={locked}/>
+          <VinylLabelEditor record={form} onChange={patch=>{setForm(old=>({...old,vinylLabel:{...old.vinylLabel,...patch}}));setError('');}} file={labelFile} onFileChange={chosen=>{setLabelFile(chosen);setError('');}} previewUrl={labelPreview} disabled={busy} onBusyChange={setLabelBusy}/>
+        </Suspense>}
+      </details>}
+      {error&&<p className="form-error" role="alert">{message(error)}</p>}
+      <div className="editor-actions"><button type="button" className="outline-button" disabled={locked} onClick={close}>{t('main.cancel')}</button><button type="submit" className="black-button" disabled={locked}>{busy?t('main.saving'):form.id?t('main.saveChanges'):t('main.addRecord')}</button></div>
+    </form>
+  </Modal>;
+}
+function useObjectUrl(file){
+  const [preview,setPreview]=useState(null);
+  useEffect(()=>{if(!file){setPreview(null);return;}const url=URL.createObjectURL(file);setPreview({file,url});return()=>URL.revokeObjectURL(url);},[file]);
+  return preview?.file===file ? preview.url : '';
 }
 
 function Field({label,options,wide,...props}){return <label className={'field'+(wide?' wide':'')}>{label}{options?<select {...props}>{options.map(o=>Array.isArray(o)?<option key={o[0]} value={o[0]}>{o[1]}</option>:<option key={o}>{o}</option>)}</select>:<input {...props}/>}</label>}
