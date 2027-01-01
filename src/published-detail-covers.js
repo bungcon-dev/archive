@@ -45,8 +45,24 @@ const loaders=[()=>import('./detail-covers-00.js'),
 ()=>import('./detail-covers-42.js'),
 ()=>import('./detail-covers-43.js'),
 ()=>import('./detail-covers-44.js')];
+const covBatches={"3375708704":5,"629213675377":0,"283254212242":0,"699183419583":0,"371691086233":1,"942611989002":1,"944153998337":1,"211517607884":2,"514945855572":2,"999814100011":3,"605760772885":3,"291288915476":4,"84841413309":4,"117295998379":4,"301646857860":5,"665248889764":5,"704708741502":6,"912062909505":7,"77911656414":7,"598766152409":7,"976532866015":8,"702580021019":8,"292172664353":8,"59239453378":8,"408044956779":9,"884463577603":9,"1093814663459":9,"608628338164":9,"77780480368":10,"1014963215171":10,"68778274313":10,"450498092647":11,"1060291675238":11,"199051434913":11,"607618303371":11,"871014512966":12,"1047827790748":12,"472071749893":13,"821430372620":13,"789063936973":14};
+const covLoaders=[()=>import('./retry-covers-00.js'),
+()=>import('./retry-covers-01.js'),
+()=>import('./retry-covers-02.js'),
+()=>import('./retry-covers-03.js'),
+()=>import('./retry-covers-04.js'),
+()=>import('./retry-covers-05.js'),
+()=>import('./retry-covers-06.js'),
+()=>import('./retry-covers-07.js'),
+()=>import('./retry-covers-08.js'),
+()=>import('./retry-covers-09.js'),
+()=>import('./retry-covers-10.js'),
+()=>import('./retry-covers-11.js'),
+()=>import('./retry-covers-12.js'),
+()=>import('./retry-covers-13.js'),
+()=>import('./retry-covers-14.js')];
 export async function loadDetailCover(id){
- const load=loaders[batches[id]];if(!load)return '';
+ const load=covLoaders[covBatches[id]]??loaders[batches[id]];if(!load)return '';
  const {default:covers}=await load();const jpeg=covers[id];
  return jpeg?'data:image/jpeg;base64,'+jpeg.replaceAll('-','+').replaceAll('_','/'):'';
 }
