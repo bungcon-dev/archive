@@ -79,3 +79,5 @@ html[lang="ko"] body{font-family:Arial,'Apple SD Gothic Neo','Noto Sans KR',sans
 .detail-info dd,.detail-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:700px){.manual-entry .field input,.manual-entry .field select,.manual-entry .field textarea{font-size:16px}.manual-entry .field input,.manual-entry .field select{min-height:44px}.color-swatch{width:40px;height:40px}}
 @supports (height:100dvh){.editor-dialog{height:100dvh;max-height:100dvh}}
+
+.cover-zoom-button{margin-top:12px;text-decoration:underline;text-underline-offset:3px}.cover-zoom-dialog{padding:0;max-width:96vw;max-height:94vh;border-radius:4px;overflow:auto}.cover-zoom-dialog::backdrop{background:#151516db}.cover-zoom-dialog img{display:block;max-width:min(94vw,1800px);max-height:92vh;width:auto;height:auto;object-fit:contain}.cover-zoom-close{position:absolute;top:8px;right:8px;background:#fff;color:#191919;border-radius:100%;box-shadow:0 1px 6px #0005}.cover-zoom-close:focus-visible{outline-color:#fff}
