@@ -2,6 +2,7 @@ import React, {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {loadPagesRecords, previewRecords, previewCopy} from './pages-preview.js';
+import publishedRecords from './published-catalogue.js';
 import {catalogueUrl, catalogueView} from './catalogue-navigation.js';
 import {I18nProvider, useI18n, LanguageControl} from './i18n/I18n.jsx';
 const descriptor=(key,params={})=>({key,params});
@@ -38,16 +39,17 @@ useEffect(()=>{load();return()=>clearTimeout(timer.current)},[]);
 const admin=route.startsWith('/admin');return <><div className="app-shell">{admin?<Admin records={records} loading={loading} error={error} load={load} api={api} auth={auth} setAuth={setAuth} navigate={navigate} toast={toast}/>:<Catalogue records={records} loading={loading} error={error} load={load}/>}</div>{notice&&<div className="toast" role="status">{message(notice)}</div>}</>}
 function PagesCatalogue(){
   const endpoint=import.meta.env.PAGES_RECORDS_ENDPOINT;
-  const [catalogue,setCatalogue]=useState({status:endpoint?'loading':'unconfigured',records:previewRecords});
+  const hasPublished=publishedRecords.length>0;
+  const [catalogue,setCatalogue]=useState(()=>hasPublished?{status:'live',records:publishedRecords.map(({coverJpeg,...record})=>coverJpeg?{...record,coverUrl:'data:image/jpeg;base64,'+coverJpeg.replaceAll('-','+').replaceAll('_','/')}:record)}:{status:endpoint?'loading':'unconfigured',records:previewRecords});
   useEffect(()=>{
-    if(!endpoint)return;
+    if(hasPublished||!endpoint)return;
     const request=new AbortController();
     loadPagesRecords(endpoint,{signal:request.signal}).then(result=>{
       if(request.signal.aborted)return;
       setCatalogue(result);
     });
     return()=>request.abort();
-  },[endpoint]);
+  },[endpoint,hasPublished]);
   return <div className="app-shell"><Catalogue records={catalogue.records} pagesStatus={catalogue.status}/></div>;
 }
 function useCatalogueHistory(){
@@ -84,7 +86,7 @@ const [query,setQuery]=useState(''),[format,setFormat]=useState('ALL'),[sort,set
 useEffect(()=>{const key=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&(menu||record))close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[menu,record,status]);
 function selectShelf(next){if(next!==status)visit({status:next});else close({listOnly:true});}
 return <><header className="catalogue-header"><button className="icon-button" aria-label={menu?t('main.menuClose'):t('main.menuOpen')} aria-expanded={menu} onClick={()=>menu?close():visit({status,menu:true})}><Icon name={menu?'close':'menu'}/></button><div className="collection-tabs"><button className={status==='OWNED'?'active':''} onClick={()=>selectShelf('OWNED')}>{t('main.collection')}</button><button className={status==='WANTED'?'active':''} onClick={()=>selectShelf('WANTED')}>{t('main.wishlist')}</button></div><div className="header-actions"><LanguageControl/><ThemeControl/></div></header>
-{isPages&&<p className="pages-preview-banner" role="status">{previewCopy[locale][pagesStatus]}</p>}
+{isPages&&<p className="pages-preview-banner" role="status">{previewCopy[locale][pagesStatus]}{pagesStatus==='live'&&publishedRecords.length>0&&<> · {({ko:'자켓',ja:'ジャケット',en:'Covers'})[locale]} {publishedRecords.filter(r=>r.coverJpeg).length}/{publishedRecords.length} · <a href="https://covers.musichoarders.xyz/" target="_blank" rel="noopener noreferrer">COV</a> (covers.musichoarders.xyz)</>}</p>}
 {menu?<section className="catalogue-menu"><div><p className="eyebrow">{t('main.browse')}</p>{['ALL',...formats].map(f=><button key={f} className={format===f?'active':''} onClick={()=>{setFormat(f);close({listOnly:true});}}>{f==='ALL'?t('main.allRecords'):t('main.format'+f)}</button>)}</div><div><label className="eyebrow" htmlFor="catalogueSearch">{t('main.findRecord')}</label><input id="catalogueSearch" className="line-input" placeholder={t('main.searchPlaceholder')} value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label={t('main.sort')} className="line-input" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">{t('main.recent')}</option><option value="artist">{t('main.artistSort')}</option><option value="year">{t('main.yearSort')}</option></select><button className="text-button" onClick={()=>close({listOnly:true})}>{t('main.viewResults')}</button><p className="menu-foot">{t('main.quietPlace')}<br/>{t('main.musicTogether')}</p></div></section>:error?<ErrorState text={error} retry={load}/>:loading?<div className="empty-state">{t('main.loadingRecords')}</div>:selected?<RecordDetail record={selected} close={()=>close()}/>:<main className="catalogue-main">{(query||format!=='ALL')&&<div className="active-filters"><span>{format==='ALL'?t('main.allFormats'):t('main.format'+format)} {query&&`/ ${query}`} · {list.length.toLocaleString(locale)}</span><button onClick={()=>{setQuery('');setFormat('ALL')}}>{t('main.reset')}</button></div>}{list.length?<div className="record-grid">{list.map(r=><button className="record-tile" key={r.id} onClick={()=>visit({status,record:keyFor(r)})} aria-label={`${r.title}, ${r.artist}`}><img src={artwork(r)} alt={t('main.coverAlt',{title:r.title})} loading="lazy"/><span className="record-title">{r.title}</span><span className="record-artist">{r.artist}</span></button>)}</div>:<div className="empty-state"><div className="empty-vinyl"><i/></div><p className="eyebrow">{t('main.yourRhythm')}</p><h1>{query||format!=='ALL'?t('main.noMatch'):status==='WANTED'?t('main.wishlistEmpty'):t('main.collectionEmpty')}</h1></div>}</main>}
 <footer className="catalogue-footer"><span>RECORD ARCHIVE</span><span>{t('main.recordCount',{count:list.length.toLocaleString(locale,{minimumIntegerDigits:3})})}</span></footer></>}
 function RecordDetail({record:r,close}){const {t}=useI18n();const release=r.releaseDetails??{};return <main className="record-detail"><button className="detail-back text-button" onClick={close}>{t('main.backCollection')}</button>{r.format==='VINYL'?<VinylScene key={r.id} record={r} cover={artwork(r)} fallback={artwork({...r,coverUrl:''})}/>:<div className="detail-cover"><CoverImage src={artwork(r)} fallback={artwork({...r,coverUrl:''})} alt={t('main.coverAlt',{title:r.title})}/></div>}<section className="detail-info"><p className="eyebrow">{t('main.format'+r.format)} / {String(r.id).padStart(3,'0')}</p><h1>{r.title}</h1><p className="detail-artist">{r.artist}</p><p className="status-dot">{r.status==='OWNED'?t('main.owned'):t('main.wanted')}</p><dl>{[[t('main.releaseDate'),release.released||r.year],[t('main.genre'),r.genre],[t('main.label'),r.label],[t('main.catalogueShort'),r.catalogNumber],[t('main.condition'),r.condition],[t('main.location'),r.location],[t('main.country'),r.country],[t('main.barcode'),r.barcode],...['style','formatDetails','matrixRunout','tracklist','credits','companies'].filter(key=>release[key]).map(key=>[t(key==='style'?'main.releaseStyle':'main.'+key),release[key]])].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'–'}</dd></div>)}</dl>{r.notes&&<p className="detail-notes">{r.notes}</p>}</section></main>}
